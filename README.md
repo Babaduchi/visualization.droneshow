@@ -1,5 +1,7 @@
 # Drone Show for Kodi
 
+![Drone Show icon](visualization.droneshow/resources/icon.png)
+
 `visualization.droneshow` is a native Kodi 21/22 music visualisation for Direct3D 11, OpenGL, and OpenGL ES platforms. A fleet of glowing points flies between Unicode text formations. It presents every title word, the complete title, every artist word, and the complete artist, then repeats. Formation changes land on detected half-beats.
 
 ## Behaviour

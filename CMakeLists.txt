@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.18)
-project(visualization.droneshow VERSION 1.4.0)
+project(visualization.droneshow VERSION 1.5.0)
 
 set(CMAKE_MODULE_PATH ${CMAKE_MODULE_PATH} ${PROJECT_SOURCE_DIR})
 find_package(Kodi REQUIRED)
