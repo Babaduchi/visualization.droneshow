@@ -1,6 +1,6 @@
 # Drone Show for Kodi
 
-`visualization.droneshow` is a native Kodi 21/22 music visualisation for OpenGL and OpenGL ES platforms. A fleet of glowing points flies between 5x7 letter formations. It presents every title word, the complete title, every artist word, and the complete artist, then repeats. Formation changes land on detected half-beats.
+`visualization.droneshow` is a native Kodi 21/22 music visualisation for Direct3D 11, OpenGL, and OpenGL ES platforms. A fleet of glowing points flies between 5x7 letter formations. It presents every title word, the complete title, every artist word, and the complete artist, then repeats. Formation changes land on detected half-beats.
 
 ## Behaviour
 
@@ -25,4 +25,4 @@ cmake --build build --config Release
 
 The exact Kodi toolchain command varies by distribution. The standard and most reproducible route is to place this folder beside `kodi/cmake/addons` and use Kodi's binary add-on build system. See `docs/INSTALL.md`.
 
-Windows Kodi uses Direct3D and is intentionally rejected at configure time; Linux, Android, macOS, and *ELEC OpenGL/OpenGLES targets are supported by this source tree.
+Windows x64 Direct3D 11 and Linux x86-64 OpenGL packages are built by the Babaduchi Kodi Repository. The source also contains an OpenGL ES path for platform-specific Android and appliance builds.
