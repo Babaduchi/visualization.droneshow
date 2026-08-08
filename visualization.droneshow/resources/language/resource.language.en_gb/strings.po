@@ -1,0 +1,24 @@
+msgid ""
+msgstr ""
+"Language: en_GB\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+
+msgctxt "#32000"
+msgid "Drone show"
+msgstr "Drone show"
+
+msgctxt "#32001"
+msgid "Number of drones"
+msgstr "Number of drones"
+
+msgctxt "#32002"
+msgid "More drones make long titles clearer but require more GPU work."
+msgstr "More drones make long titles clearer but require more GPU work."
+
+msgctxt "#32003"
+msgid "Transition energy"
+msgstr "Transition energy"
+
+msgctxt "#32004"
+msgid "Controls how far drones arc while changing formations."
+msgstr "Controls how far drones arc while changing formations."

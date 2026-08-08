@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<addon id="visualization.droneshow" version="1.0.0" name="Drone Show" provider-name="Codex">
+  <requires>@ADDON_DEPENDS@</requires>
+  <extension point="xbmc.player.musicviz" library_@PLATFORM@="@LIBRARY_FILENAME@"/>
+  <extension point="xbmc.addon.metadata">
+    <summary lang="en_GB">A beat-synchronised drone light show for your music</summary>
+    <description lang="en_GB">Hundreds of glowing drones fly into letter formations, revealing the song title and artist one phrase at a time. Each track receives a deterministic random colour show.</description>
+    <platform>@PLATFORM@</platform>
+    <license>GPL-2.0-or-later</license>
+  </extension>
+</addon>
