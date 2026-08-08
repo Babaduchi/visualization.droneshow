@@ -10,7 +10,7 @@ cmake --build build -j2
 cd build && cpack
 ```
 
-For Android or an OpenGL ES appliance, use Kodi's platform toolchain and `-DAPP_RENDER_SYSTEM=gles`.
+For Android or an OpenGL ES appliance, use Kodi's platform toolchain and `-DAPP_RENDER_SYSTEM=gles`. On Windows, Kodi's binary add-on build system automatically selects the Direct3D 11 source and compiles the included HLSL shaders with `fxc`.
 
 Install the generated ZIP in Kodi with **Add-ons → Install from zip file**. Then choose **Settings → Player → Music → Visualisation → Drone Show**. Enable “show visualisation in full screen” if desired.
 
