@@ -104,7 +104,7 @@ public:
 
 private:
   struct Phrase { std::string text; int halfBeats; };
-  enum class TransitionMode { Zoom, Swipe, Fade, Pixelize };
+  enum class TransitionMode { Zoom, GlowDim, Fade, Pixelize };
   void ResetShow(const std::string& title, const std::string& artist);
   bool Initialize();
   bool StartAudio();
@@ -139,7 +139,6 @@ private:
   float m_transitionEnergy{0.55f};
   TransitionMode m_transitionMode{TransitionMode::Zoom};
   int m_previousTransition{-1};
-  float m_swipeDirection{1.0f};
   int m_alignment{1};
   UnicodeFormationFont m_font;
   float m_visualPulse{0.0f};
@@ -365,7 +364,6 @@ void CDroneShow::AdvanceFormation()
     choice = (choice + 1 + static_cast<int>(m_rng() % 3)) % 4;
   m_previousTransition = choice;
   m_transitionMode = static_cast<TransitionMode>(choice);
-  m_swipeDirection = (m_rng() & 1u) ? 1.0f : -1.0f;
   m_pos = m_from;
   m_transitionStart = Now();
 }
@@ -431,8 +429,13 @@ void CDroneShow::Render()
       }
       visibility = 0.25f + 0.75f * std::abs(t * 2.0f - 1.0f);
     }
-    else if (m_transitionMode == TransitionMode::Swipe)
-      point.x += m_swipeDirection * std::sin(t * PI) * 1.25f;
+    else if (m_transitionMode == TransitionMode::GlowDim)
+    {
+      const float glowWave = std::sin(t * PI * 2.0f);
+      visibility = std::clamp(1.0f + glowWave * 0.7f, 0.3f, 1.7f);
+      const float glowScale = 1.0f + glowWave * 0.045f;
+      point = {point.x * glowScale, point.y * glowScale};
+    }
     else if (m_transitionMode == TransitionMode::Fade)
       visibility = 0.08f + 0.92f * std::abs(t * 2.0f - 1.0f);
     else if (m_transitionMode == TransitionMode::Pixelize)
