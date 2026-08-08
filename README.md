@@ -10,7 +10,7 @@
 - Drones follow curved, staggered paths during transitions. A frame-rate-independent audio envelope keeps glow and formation breathing smooth.
 - The bundled GNU Unifont face and UTF-8 decoder support Chinese, Japanese, Korean, Latin, and thousands of other Unicode glyphs.
 - Text can be aligned to the top, middle, or bottom of the screen in the add-on settings.
-- Every formation change randomly rotates through zoom, horizontal swipe, fade, and pixelize animations without repeating the same effect twice in a row.
+- Every formation change randomly rotates through zoom, glow-and-dim, fade, and pixelize animations without repeating the same effect twice in a row.
 
 ## Build
 

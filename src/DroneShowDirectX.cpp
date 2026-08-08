@@ -97,7 +97,7 @@ public:
 
 private:
   struct Phrase { std::string text; int halfBeats; };
-  enum class TransitionMode { Zoom, Swipe, Fade, Pixelize };
+  enum class TransitionMode { Zoom, GlowDim, Fade, Pixelize };
   bool Initialize(); bool StartAudio(); void StopAudio();
   bool CreateRenderer(); void ReleaseResources();
   void ResetShow(const std::string& title, const std::string& artist);
@@ -120,7 +120,7 @@ private:
   std::atomic<float> m_energy{0}, m_peak{0}; std::atomic<double> m_beatSeconds{0.5}, m_audioOnsetTime{-10};
   float m_smoothedEnergy{0}, m_energyFloor{0.02f}; double m_previousOnset{-10};
   int m_droneCount{900}; float m_transitionEnergy{0.55f}; int m_alignment{1};
-  TransitionMode m_transitionMode{TransitionMode::Zoom}; int m_previousTransition{-1}; float m_swipeDirection{1};
+  TransitionMode m_transitionMode{TransitionMode::Zoom}; int m_previousTransition{-1};
   UnicodeFormationFont m_font; float m_visualPulse{0};
   std::vector<Vec2> m_from, m_to, m_pos; double m_transitionStart{0}, m_nextHalfBeat{0}, m_lastRenderTime{0};
   std::atomic<bool> m_running{false}; bool m_ready{false};
@@ -231,7 +231,7 @@ void CDroneShowDirectX::AdvanceFormation()
     std::uniform_real_distribution<float>x(-1,1),y(-.8f,.8f);for(auto& p:m_from)p={x(m_rng),y(m_rng)};}
   m_to=TextPoints(m_sequence[m_phrase].text);std::uniform_int_distribution<int>choiceDistribution(0,3);int choice=choiceDistribution(m_rng);
   if(choice==m_previousTransition)choice=(choice+1+int(m_rng()%3))%4;m_previousTransition=choice;m_transitionMode=static_cast<TransitionMode>(choice);
-  m_swipeDirection=(m_rng()&1u)?1.f:-1.f;m_pos=m_from;m_transitionStart=Now();
+  m_pos=m_from;m_transitionStart=Now();
 }
 
 RGB CDroneShowDirectX::DroneColor(size_t i,float pulse) const
@@ -261,7 +261,7 @@ void CDroneShowDirectX::Render()
     float arc=std::sin(t*PI)*m_transitionEnergy,angle=i*2.399963f+float(now)*.55f,breathe=1+pulse*.012f,visibility=1;
     Vec2 point{a.x+(b.x-a.x)*t+std::cos(angle)*arc,a.y+(b.y-a.y)*t+std::sin(angle)*arc*.55f};
     if(m_transitionMode==TransitionMode::Zoom){if(t<.5f){float zoom=1-.78f*Ease(t*2);point={a.x*zoom,a.y*zoom};}else{float zoom=.22f+.78f*Ease((t-.5f)*2);point={b.x*zoom,b.y*zoom};}visibility=.25f+.75f*std::abs(t*2-1);}
-    else if(m_transitionMode==TransitionMode::Swipe)point.x+=m_swipeDirection*std::sin(t*PI)*1.25f;
+    else if(m_transitionMode==TransitionMode::GlowDim){float glowWave=std::sin(t*PI*2),glowScale=1+glowWave*.045f;visibility=std::clamp(1+glowWave*.7f,.3f,1.7f);point={point.x*glowScale,point.y*glowScale};}
     else if(m_transitionMode==TransitionMode::Fade)visibility=.08f+.92f*std::abs(t*2-1);
     else if(m_transitionMode==TransitionMode::Pixelize){float grid=std::sin(t*PI)*.13f;if(grid>.001f){point.x=std::round(point.x/grid)*grid;point.y=std::round(point.y/grid)*grid;}}
     m_pos[i]={point.x*breathe,point.y*breathe};AddDrone(m_pos[i],droneSize,DroneColor(i,pulse),visibility);}
