@@ -1,14 +1,15 @@
 # Drone Show for Kodi
 
-`visualization.droneshow` is a native Kodi 21/22 music visualisation for Direct3D 11, OpenGL, and OpenGL ES platforms. A fleet of glowing points flies between 5x7 letter formations. It presents every title word, the complete title, every artist word, and the complete artist, then repeats. Formation changes land on detected half-beats.
+`visualization.droneshow` is a native Kodi 21/22 music visualisation for Direct3D 11, OpenGL, and OpenGL ES platforms. A fleet of glowing points flies between Unicode text formations. It presents every title word, the complete title, every artist word, and the complete artist, then repeats. Formation changes land on detected half-beats.
 
 ## Behaviour
 
 - A stable hash of title + artist selects a new three-colour palette for every song.
 - PCM energy onsets estimate the beat interval; half-beat events drive each formation. The estimator falls back to 120 BPM until it has enough audio.
 - Single words hold for two half-beats. Full title and artist formations hold for four.
-- Drones follow curved, staggered paths during transitions. Bass/energy controls glow and formation breathing.
-- The included 5x7 font supports Latin letters, digits, and common punctuation. Unsupported Unicode glyphs render as a readable placeholder.
+- Drones follow curved, staggered paths during transitions. A frame-rate-independent audio envelope keeps glow and formation breathing smooth.
+- The bundled GNU Unifont face and UTF-8 decoder support Chinese, Japanese, Korean, Latin, and thousands of other Unicode glyphs.
+- Text can be aligned to the top, middle, or bottom of the screen in the add-on settings.
 
 ## Build
 

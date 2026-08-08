@@ -3,6 +3,8 @@
 #include <kodi/gui/gl/GL.h>
 #include <kodi/gui/gl/Shader.h>
 
+#include "TextFormation.h"
+
 #include <algorithm>
 #include <array>
 #include <atomic>
@@ -134,6 +136,10 @@ private:
 
   int m_droneCount{900};
   float m_transitionEnergy{0.55f};
+  int m_alignment{1};
+  UnicodeFormationFont m_font;
+  float m_visualPulse{0.0f};
+  double m_lastRenderTime{0.0};
   std::vector<Vec2> m_from;
   std::vector<Vec2> m_to;
   std::vector<Vec2> m_pos;
@@ -157,6 +163,12 @@ bool CDroneShow::Initialize()
 {
   m_droneCount = std::clamp(kodi::addon::GetSettingInt("drone_count"), 300, 1800);
   m_transitionEnergy = static_cast<float>(kodi::addon::GetSettingFloat("transition_energy"));
+  m_alignment = std::clamp(kodi::addon::GetSettingInt("text_alignment"), 0, 2);
+  if (!m_font.Load(kodi::addon::GetAddonPath("resources/fonts/unifont.otf")))
+  {
+    kodi::Log(ADDON_LOG_ERROR, "Drone Show: unable to load Unicode formation font");
+    return false;
+  }
   const std::string base = kodi::addon::GetAddonPath("resources/shaders/" GL_TYPE_STRING "/");
   if (!LoadShaderFiles(base + "vert.glsl", base + "frag.glsl") || !CompileAndLink())
   {
@@ -185,6 +197,8 @@ bool CDroneShow::StartAudio()
 {
   m_audioRunning = true;
   m_nextHalfBeat = Now();
+  m_lastRenderTime = m_nextHalfBeat;
+  m_visualPulse = 0.0f;
   m_previousOnset = -10.0;
   m_beatSeconds.store(0.5f);
   return true;
@@ -320,40 +334,13 @@ void CDroneShow::ResetShow(const std::string& title, const std::string& artist)
 
 std::vector<Vec2> CDroneShow::TextPoints(const std::string& raw) const
 {
-  std::string text;
-  text.reserve(raw.size());
-  for (unsigned char c : raw)
-    text.push_back(c < 128 ? static_cast<char>(std::toupper(c)) : '?');
-
-  const int width = std::max(1, static_cast<int>(text.size()) * 6 - 1);
-  const float sx = 1.72f / width;
-  const float sy = std::min(0.16f, sx * 1.25f);
-  std::vector<Vec2> base;
-  for (size_t n = 0; n < text.size(); ++n)
-  {
-    auto it = FONT.find(text[n]);
-    const auto& glyph = it == FONT.end() ? FONT.at('?') : it->second;
-    for (int x = 0; x < 5; ++x)
-      for (int y = 0; y < 7; ++y)
-        if (glyph[x] & (1u << y))
-          base.push_back({((static_cast<float>(n) * 6 + x) - width * 0.5f) * sx,
-                          (3.0f - y) * sy});
-  }
-  if (base.empty()) base.push_back({0, 0});
-
   std::vector<Vec2> points;
-  points.reserve(m_droneCount);
-  std::mt19937 jitter(m_seed ^ static_cast<uint32_t>(std::hash<std::string>{}(raw)));
-  std::uniform_real_distribution<float> noise(-0.008f, 0.008f);
-  for (int i = 0; i < m_droneCount; ++i)
-  {
-    const Vec2 p = base[static_cast<size_t>(i) % base.size()];
-    const float ring = static_cast<float>(i / std::max<size_t>(1, base.size()));
-    const float a = i * 2.399963f;
-    points.push_back({p.x + std::cos(a) * ring * 0.0045f + noise(jitter),
-                      p.y + std::sin(a) * ring * 0.0045f + noise(jitter)});
-  }
-  std::shuffle(points.begin(), points.end(), jitter);
+  const auto formation = m_font.MakePoints(
+      raw, m_droneCount, m_alignment,
+      m_seed ^ static_cast<uint32_t>(std::hash<std::string>{}(raw)));
+  points.reserve(formation.size());
+  for (const auto& point : formation)
+    points.push_back({point.x, point.y});
   return points;
 }
 
@@ -400,8 +387,13 @@ void CDroneShow::Render()
     }
   }
 
-  const float transition = Ease(static_cast<float>((now - m_transitionStart) / (halfBeat * 0.88)));
-  const float pulse = std::clamp(m_energy.load() * 7.0f + m_peak.load() * 0.25f, 0.0f, 1.0f);
+  const float transition = Ease(static_cast<float>((now - m_transitionStart) / (halfBeat * 1.15)));
+  const float delta = static_cast<float>(std::clamp(now - m_lastRenderTime, 0.0, 0.1));
+  m_lastRenderTime = now;
+  const float targetPulse = std::clamp(m_energy.load() * 6.0f + m_peak.load() * 0.08f, 0.0f, 1.0f);
+  const float response = targetPulse > m_visualPulse ? 9.0f : 3.5f;
+  m_visualPulse += (targetPulse - m_visualPulse) * (1.0f - std::exp(-response * delta));
+  const float pulse = m_visualPulse;
   std::vector<float> vertices(m_droneCount * 2), colors(m_droneCount * 3);
   for (int i = 0; i < m_droneCount; ++i)
   {
@@ -410,7 +402,7 @@ void CDroneShow::Render()
     const Vec2 a = m_from[i], b = m_to[i];
     const float arc = std::sin(t * PI) * m_transitionEnergy;
     const float angle = i * 2.399963f + static_cast<float>(now) * 0.55f;
-    const float breathe = 1.0f + pulse * 0.025f;
+    const float breathe = 1.0f + pulse * 0.012f;
     m_pos[i] = {(a.x + (b.x-a.x)*t + std::cos(angle)*arc) * breathe,
                 (a.y + (b.y-a.y)*t + std::sin(angle)*arc*0.55f) * breathe};
     vertices[i*2] = m_pos[i].x;
@@ -461,6 +453,12 @@ ADDON_STATUS CDroneShow::SetSetting(const std::string& name,
   if (name == "transition_energy")
   {
     m_transitionEnergy = static_cast<float>(value.GetFloat());
+    return ADDON_STATUS_OK;
+  }
+  if (name == "text_alignment")
+  {
+    m_alignment = std::clamp(value.GetInt(), 0, 2);
+    AdvanceFormation();
     return ADDON_STATUS_OK;
   }
   return ADDON_STATUS_UNKNOWN;
