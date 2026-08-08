@@ -22,3 +22,23 @@ msgstr "Transition energy"
 msgctxt "#32004"
 msgid "Controls how far drones arc while changing formations."
 msgstr "Controls how far drones arc while changing formations."
+
+msgctxt "#32005"
+msgid "Text alignment"
+msgstr "Text alignment"
+
+msgctxt "#32006"
+msgid "Places the drone text at the top, middle, or bottom of the screen."
+msgstr "Places the drone text at the top, middle, or bottom of the screen."
+
+msgctxt "#32007"
+msgid "Top"
+msgstr "Top"
+
+msgctxt "#32008"
+msgid "Middle"
+msgstr "Middle"
+
+msgctxt "#32009"
+msgid "Bottom"
+msgstr "Bottom"

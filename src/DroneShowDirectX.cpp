@@ -3,6 +3,8 @@
 #include <d3d11_1.h>
 #include <kodi/addon-instance/Visualization.h>
 
+#include "TextFormation.h"
+
 #include <algorithm>
 #include <array>
 #include <atomic>
@@ -116,8 +118,9 @@ private:
   uint32_t m_seed{1}; std::mt19937 m_rng{1}; std::array<RGB,3> m_palette{};
   std::atomic<float> m_energy{0}, m_peak{0}; std::atomic<double> m_beatSeconds{0.5}, m_audioOnsetTime{-10};
   float m_smoothedEnergy{0}, m_energyFloor{0.02f}; double m_previousOnset{-10};
-  int m_droneCount{900}; float m_transitionEnergy{0.55f};
-  std::vector<Vec2> m_from, m_to, m_pos; double m_transitionStart{0}, m_nextHalfBeat{0};
+  int m_droneCount{900}; float m_transitionEnergy{0.55f}; int m_alignment{1};
+  UnicodeFormationFont m_font; float m_visualPulse{0};
+  std::vector<Vec2> m_from, m_to, m_pos; double m_transitionStart{0}, m_nextHalfBeat{0}, m_lastRenderTime{0};
   std::atomic<bool> m_running{false}; bool m_ready{false};
 };
 
@@ -151,6 +154,8 @@ bool CDroneShowDirectX::Initialize()
   m_context->GetDevice(&m_device); if(!m_device || !CreateRenderer()) { ReleaseResources(); return false; }
   m_droneCount=std::clamp(kodi::addon::GetSettingInt("drone_count"),300,1800);
   m_transitionEnergy=kodi::addon::GetSettingFloat("transition_energy");
+  m_alignment=std::clamp(kodi::addon::GetSettingInt("text_alignment"),0,2);
+  if(!m_font.Load(kodi::addon::GetAddonPath("resources/fonts/unifont.otf"))){kodi::Log(ADDON_LOG_ERROR,"Drone Show: unable to load Unicode formation font");ReleaseResources();return false;}
   m_vertices.reserve(MAX_VERTICES); ResetShow(m_title,m_artist); m_ready=true;
   kodi::Log(ADDON_LOG_INFO,"Drone Show Direct3D initialized for %dx%d",Width(),Height()); return true;
 }
@@ -166,7 +171,7 @@ void CDroneShowDirectX::ReleaseResources()
 
 bool CDroneShowDirectX::StartAudio()
 {
-  if(!m_ready) return false; m_running=true; m_nextHalfBeat=Now(); m_previousOnset=-10; m_beatSeconds=.5; return true;
+  if(!m_ready) return false; m_running=true; m_nextHalfBeat=Now(); m_lastRenderTime=m_nextHalfBeat; m_visualPulse=0; m_previousOnset=-10; m_beatSeconds=.5; return true;
 }
 void CDroneShowDirectX::StopAudio(){m_running=false; m_energy=0; m_peak=0;}
 
@@ -214,14 +219,8 @@ void CDroneShowDirectX::ResetShow(const std::string& title,const std::string& ar
 
 std::vector<Vec2> CDroneShowDirectX::TextPoints(const std::string& raw) const
 {
-  std::string text;for(unsigned char c:raw)text.push_back(c<128?static_cast<char>(std::toupper(c)):'?');
-  int width=std::max(1,static_cast<int>(text.size())*6-1);float sx=1.72f/width,sy=std::min(.16f,sx*1.25f);std::vector<Vec2> base;
-  for(size_t n=0;n<text.size();++n){auto it=FONT.find(text[n]);const auto& glyph=it==FONT.end()?FONT.at('?'):it->second;
-    for(int x=0;x<5;++x)for(int y=0;y<7;++y)if(glyph[x]&(1u<<y))base.push_back({((float(n)*6+x)-width*.5f)*sx,(3-y)*sy});}
-  if(base.empty())base.push_back({0,0});std::vector<Vec2> points;points.reserve(m_droneCount);
-  std::mt19937 jitter(m_seed^static_cast<uint32_t>(std::hash<std::string>{}(raw)));std::uniform_real_distribution<float> noise(-.008f,.008f);
-  for(int i=0;i<m_droneCount;++i){Vec2 p=base[size_t(i)%base.size()];float ring=float(i/std::max<size_t>(1,base.size())),a=i*2.399963f;
-    points.push_back({p.x+std::cos(a)*ring*.0045f+noise(jitter),p.y+std::sin(a)*ring*.0045f+noise(jitter)});}std::shuffle(points.begin(),points.end(),jitter);return points;
+  std::vector<Vec2> points;const auto formation=m_font.MakePoints(raw,m_droneCount,m_alignment,m_seed^static_cast<uint32_t>(std::hash<std::string>{}(raw)));
+  points.reserve(formation.size());for(const auto& point:formation)points.push_back({point.x,point.y});return points;
 }
 
 void CDroneShowDirectX::AdvanceFormation()
@@ -250,10 +249,12 @@ void CDroneShowDirectX::Render()
   double halfBeat=std::clamp(m_beatSeconds.load()*.5,.14,.52),onset=m_audioOnsetTime.load();
   if(onset>m_nextHalfBeat-halfBeat*.35&&onset<now+.02)m_nextHalfBeat=onset;
   while(now>=m_nextHalfBeat){m_nextHalfBeat+=halfBeat;if(++m_phraseTicks>=m_sequence[m_phrase].halfBeats){m_phraseTicks=0;m_phrase=(m_phrase+1)%m_sequence.size();AdvanceFormation();}}
-  float transition=Ease(float((now-m_transitionStart)/(halfBeat*.88))),pulse=std::clamp(m_energy.load()*7+m_peak.load()*.25f,0.f,1.f);
+  float transition=Ease(float((now-m_transitionStart)/(halfBeat*1.15)));float delta=float(std::clamp(now-m_lastRenderTime,0.0,.1));m_lastRenderTime=now;
+  float targetPulse=std::clamp(m_energy.load()*6+m_peak.load()*.08f,0.f,1.f),response=targetPulse>m_visualPulse?9.f:3.5f;
+  m_visualPulse+=(targetPulse-m_visualPulse)*(1-std::exp(-response*delta));float pulse=m_visualPulse;
   m_vertices.clear();float droneSize=std::clamp(5.f/std::max(640,Height()),.006f,.014f)*(1+.18f*pulse);
   for(int i=0;i<m_droneCount;++i){float delay=(i%17)*.012f,t=Ease(std::clamp((transition-delay)/(1-delay),0.f,1.f));Vec2 a=m_from[i],b=m_to[i];
-    float arc=std::sin(t*PI)*m_transitionEnergy,angle=i*2.399963f+float(now)*.55f,breathe=1+pulse*.025f;
+    float arc=std::sin(t*PI)*m_transitionEnergy,angle=i*2.399963f+float(now)*.55f,breathe=1+pulse*.012f;
     m_pos[i]={(a.x+(b.x-a.x)*t+std::cos(angle)*arc)*breathe,(a.y+(b.y-a.y)*t+std::sin(angle)*arc*.55f)*breathe};
     AddDrone(m_pos[i],droneSize,DroneColor(i,pulse),1);}
   D3D11_MAPPED_SUBRESOURCE mapped{};if(FAILED(m_context->Map(m_vertexBuffer,0,D3D11_MAP_WRITE_DISCARD,0,&mapped)))return;
@@ -267,7 +268,7 @@ void CDroneShowDirectX::Render()
 ADDON_STATUS CDroneShowDirectX::SetSetting(const std::string& name,const kodi::addon::CSettingValue& value)
 {
   std::lock_guard<std::mutex>lock(m_trackMutex);if(name=="drone_count"){m_droneCount=std::clamp(value.GetInt(),300,1800);AdvanceFormation();}
-  else if(name=="transition_energy")m_transitionEnergy=value.GetFloat();else return ADDON_STATUS_UNKNOWN;return ADDON_STATUS_OK;
+  else if(name=="transition_energy")m_transitionEnergy=value.GetFloat();else if(name=="text_alignment"){m_alignment=std::clamp(value.GetInt(),0,2);AdvanceFormation();}else return ADDON_STATUS_UNKNOWN;return ADDON_STATUS_OK;
 }
 
 ADDONCREATOR(CDroneShowDirectX)
